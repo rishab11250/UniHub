@@ -1,0 +1,155 @@
+import mongoose from "mongoose";
+import connectToDatabase from "@/lib/mongodb";
+import Resource from "@/models/Resource";
+import Booking from "@/models/Booking";
+import { AvailabilityResult } from "@/types";
+
+export class AvailabilityService {
+  /**
+   * Calculates real-time capacity and inventory availability for a given resource and time window.
+   */
+  static async checkAvailability(
+    resourceId: string,
+    requestedStart: Date,
+    requestedEnd: Date,
+    requestedQuantity: number = 1,
+    excludeBookingId?: string,
+    session?: mongoose.ClientSession
+  ): Promise<AvailabilityResult> {
+    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+      throw new Error("Invalid resource ID format");
+    }
+
+    if (requestedEnd.getTime() <= requestedStart.getTime()) {
+      throw new Error("End date must be strictly after start date");
+    }
+
+    await connectToDatabase();
+
+    const resourceQuery = Resource.findById(resourceId);
+    if (session) {
+      resourceQuery.session(session);
+    }
+    const resource = await resourceQuery.lean();
+
+    if (!resource) {
+      throw new Error("Resource not found");
+    }
+
+    const totalQuantity = resource.totalQuantity;
+    const damaged = resource.damagedQuantity ?? 0;
+    const missing = resource.missingQuantity ?? 0;
+    const maintenanceQuantity = Math.max(resource.maintenanceQuantity ?? 0, damaged + missing);
+    // Usable inventory accounts for damaged/missing units
+    const usableQuantity = Math.max(0, totalQuantity - maintenanceQuantity);
+
+    if (resource.status !== "active") {
+      return {
+        resourceId,
+        totalQuantity,
+        reservedQuantity: totalQuantity,
+        availableQuantity: 0,
+        requestedQuantity,
+        canRequest: false,
+        startAt: requestedStart.toISOString(),
+        endAt: requestedEnd.toISOString(),
+      };
+    }
+
+    const sReq = requestedStart.getTime();
+    const eReq = requestedEnd.getTime();
+
+    // Query active commitments that can consume inventory:
+    // 1. Approved bookings that overlap: startAt < requestedEnd && endAt > requestedStart
+    // 2. Issued bookings that have not been returned: startAt < requestedEnd && returnedAt == null
+    // All pending, rejected, cancelled, and returned bookings are excluded.
+    const filterConditions: Record<string, unknown> = {
+      resourceId: new mongoose.Types.ObjectId(resourceId),
+      $or: [
+        {
+          status: "approved",
+          startAt: { $lt: requestedEnd },
+          endAt: { $gt: requestedStart },
+        },
+        {
+          status: "issued",
+          startAt: { $lt: requestedEnd },
+          returnedAt: null,
+        },
+      ],
+    };
+
+    if (excludeBookingId && mongoose.Types.ObjectId.isValid(excludeBookingId)) {
+      filterConditions._id = { $ne: new mongoose.Types.ObjectId(excludeBookingId) };
+    }
+
+    const bookingsQuery = Booking.find(filterConditions);
+    if (session) {
+      bookingsQuery.session(session);
+    }
+    const activeBookings = await bookingsQuery.lean();
+
+    if (activeBookings.length === 0) {
+      return {
+        resourceId,
+        totalQuantity,
+        reservedQuantity: 0,
+        availableQuantity: usableQuantity,
+        requestedQuantity,
+        canRequest: usableQuantity >= requestedQuantity,
+        startAt: requestedStart.toISOString(),
+        endAt: requestedEnd.toISOString(),
+      };
+    }
+
+    // Determine peak concurrent reserved quantity throughout [requestedStart, requestedEnd)
+    const checkpoints = new Set<number>();
+    checkpoints.add(sReq);
+
+    for (const b of activeBookings) {
+      const bStart = new Date(b.startAt).getTime();
+      if (bStart >= sReq && bStart < eReq) {
+        checkpoints.add(bStart);
+      }
+    }
+
+    let peakReserved = 0;
+
+    for (const t of Array.from(checkpoints)) {
+      let currentReservedAtT = 0;
+
+      for (const b of activeBookings) {
+        const bStart = new Date(b.startAt).getTime();
+        const isIssuedUnreturned = b.status === "issued" && !b.returnedAt;
+        const bEnd = isIssuedUnreturned
+          ? Infinity
+          : new Date(b.endAt).getTime();
+
+        // Booking is active at time t if bStart <= t < bEnd
+        if (bStart <= t && t < bEnd) {
+          currentReservedAtT += b.quantity;
+        }
+      }
+
+      if (currentReservedAtT > peakReserved) {
+        peakReserved = currentReservedAtT;
+      }
+    }
+
+    // Clamp reserved quantity to usable capacity
+    const reservedQuantity = Math.min(peakReserved, usableQuantity);
+    const availableQuantity = Math.max(0, usableQuantity - reservedQuantity);
+    const canRequest = availableQuantity >= requestedQuantity;
+
+    return {
+      resourceId,
+      totalQuantity,
+      reservedQuantity,
+      availableQuantity,
+      requestedQuantity,
+      canRequest,
+      startAt: requestedStart.toISOString(),
+      endAt: requestedEnd.toISOString(),
+    };
+  }
+}
