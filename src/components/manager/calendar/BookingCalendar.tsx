@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
-import { formatIST } from "@/services/analytics.service";
+import { formatIST } from "@/lib/format";
 
 interface CalendarEvent {
   id: string;

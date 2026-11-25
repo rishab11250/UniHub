@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
-import { formatIST } from "@/services/analytics.service";
+import { formatIST } from "@/lib/format";
 
 interface ResourceReportItem {
   _id: string;
