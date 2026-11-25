@@ -4,6 +4,8 @@ import {
   BookingLifecycleService,
   InvalidStateTransitionError,
   BookingExpiredError,
+  TransactionConflictError,
+  TransactionsUnsupportedError,
 } from "@/services/booking-lifecycle.service";
 import { issueBookingSchema } from "@/validators/booking-lifecycle.schema";
 
@@ -56,11 +58,19 @@ export async function POST(
     } catch (err: unknown) {
       if (
         err instanceof InvalidStateTransitionError ||
-        err instanceof BookingExpiredError
+        err instanceof BookingExpiredError ||
+        err instanceof TransactionConflictError
       ) {
         return Response.json(
           { success: false, error: err.message },
           { status: 409 }
+        );
+      }
+
+      if (err instanceof TransactionsUnsupportedError) {
+        return Response.json(
+          { success: false, error: err.message },
+          { status: 503 }
         );
       }
 

@@ -29,6 +29,20 @@ export class ForbiddenActionError extends Error {
   }
 }
 
+export class TransactionsUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TransactionsUnsupportedError";
+  }
+}
+
+export class TransactionConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TransactionConflictError";
+  }
+}
+
 function mapBookingDoc(doc: Record<string, any>): IBooking {
   return {
     _id: doc._id.toString(),
@@ -83,23 +97,16 @@ function mapBookingDoc(doc: Record<string, any>): IBooking {
   };
 }
 
-class KeyedMutex {
-  private chains = new Map<string, Promise<unknown>>();
-
-  runExclusive<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const prev = this.chains.get(key) || Promise.resolve();
-    const next = prev.catch(() => {}).then(fn);
-    this.chains.set(key, next);
-    next.finally(() => {
-      if (this.chains.get(key) === next) {
-        this.chains.delete(key);
-      }
-    });
-    return next;
-  }
+function isTransientWriteConflict(error: any): boolean {
+  if (!error) return false;
+  return Boolean(
+    error?.hasErrorLabel?.("TransientTransactionError") ||
+      error?.errorLabels?.includes?.("TransientTransactionError") ||
+      error?.code === 112 ||
+      error?.codeName === "WriteConflict" ||
+      (typeof error?.message === "string" && error.message.includes("WriteConflict"))
+  );
 }
-
-const resourceMutex = new KeyedMutex();
 
 export class BookingLifecycleService {
   private static txSupportedCache: boolean | null = null;
@@ -121,45 +128,63 @@ export class BookingLifecycleService {
   }
 
   /**
-   * Helper to execute a callback within a MongoDB transaction if sessions are supported.
+   * Executes a callback within a MongoDB transaction with automatic retry on
+   * TransientTransactionError and WriteConflict (max 3 attempts).
+   * Throws TransactionsUnsupportedError if the MongoDB deployment is not a replica set.
    */
   private static async withTransaction<T>(
-    fn: (session: mongoose.ClientSession | undefined) => Promise<T>
+    fn: (session: mongoose.ClientSession) => Promise<T>
   ): Promise<T> {
     await connectToDatabase();
     const canTransact = await this.canUseTransactions();
 
     if (!canTransact) {
-      return fn(undefined);
+      throw new TransactionsUnsupportedError(
+        "MongoDB transactions require a replica set or sharded cluster (e.g., MongoDB Atlas). Standalone MongoDB cannot guarantee atomic overbooking protection."
+      );
     }
 
-    let session: mongoose.ClientSession | undefined = undefined;
-
-    try {
-      session = await mongoose.startSession();
-      session.startTransaction();
-    } catch {
-      // Session/transactions not supported
-      session = undefined;
-      return fn(undefined);
-    }
-
-    try {
-      const result = await fn(session);
-      if (session && session.inTransaction()) {
-        await session.commitTransaction();
-      }
-      return result;
-    } catch (error) {
-      if (session && session.inTransaction()) {
-        await session.abortTransaction();
-      }
-      throw error;
-    } finally {
-      if (session) {
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const session = await mongoose.startSession();
+      try {
+        session.startTransaction();
+        const result = await fn(session);
+        if (session.inTransaction()) {
+          await session.commitTransaction();
+        }
+        return result;
+      } catch (error: any) {
+        if (session.inTransaction()) {
+          await session.abortTransaction().catch(() => {});
+        }
+        if (
+          error?.code === 20 ||
+          (typeof error?.message === "string" &&
+            error.message.includes("Transaction numbers are only allowed on a replica set"))
+        ) {
+          throw new TransactionsUnsupportedError(
+            "MongoDB transactions require a replica set or sharded cluster (e.g., MongoDB Atlas)."
+          );
+        }
+        if (isTransientWriteConflict(error)) {
+          if (attempt < maxAttempts) {
+            await new Promise((r) => setTimeout(r, 25 * attempt + Math.floor(Math.random() * 25)));
+            continue;
+          }
+          throw new TransactionConflictError(
+            "Concurrent modification conflict while updating booking. Please retry."
+          );
+        }
+        throw error;
+      } finally {
         await session.endSession();
       }
     }
+
+    throw new TransactionConflictError(
+      "Concurrent modification conflict while updating booking. Please retry."
+    );
   }
 
   /**
@@ -173,134 +198,96 @@ export class BookingLifecycleService {
       throw new Error("Invalid booking ID format");
     }
 
-    await connectToDatabase();
-    const initialBooking = await Booking.findById(bookingId).select("resourceId").lean();
-    if (!initialBooking) {
-      const err = new Error("Booking not found");
-      err.name = "NotFoundError";
-      throw err;
-    }
+    return this.withTransaction(async (session) => {
+      const booking = await Booking.findById(bookingId).session(session);
 
-    const resKey = initialBooking.resourceId.toString();
-
-    return resourceMutex.runExclusive(resKey, async () => {
-      let retries = 3;
-      while (retries > 0) {
-        try {
-          return await this.withTransaction(async (session) => {
-            const bookingQuery = Booking.findById(bookingId);
-            if (session) bookingQuery.session(session);
-            const booking = await bookingQuery;
-
-            if (!booking) {
-              const err = new Error("Booking not found");
-              err.name = "NotFoundError";
-              throw err;
-            }
-
-            if (booking.status !== "pending") {
-              throw new InvalidStateTransitionError(
-                `Only pending bookings can be approved. Current status: ${booking.status}`
-              );
-            }
-
-            // Check if scheduled booking window has already expired
-            if (new Date(booking.endAt).getTime() <= Date.now()) {
-              throw new BookingExpiredError(
-                "Cannot approve an expired booking request whose end time has already elapsed."
-              );
-            }
-
-            const resourceQuery = Resource.findById(booking.resourceId);
-            if (session) resourceQuery.session(session);
-            const resource = await resourceQuery;
-
-            if (!resource) {
-              const err = new Error("Associated resource not found");
-              err.name = "NotFoundError";
-              throw err;
-            }
-
-            if (resource.status !== "active") {
-              const err = new Error(
-                `Cannot approve booking: resource is currently ${resource.status}`
-              );
-              err.name = "InactiveResourceError";
-              throw err;
-            }
-
-            // Database-level write conflict protection across distributed serverless instances:
-            // Touch/increment the resource lockVersion inside the transaction.
-            if (session) {
-              await Resource.updateOne(
-                { _id: booking.resourceId },
-                { $inc: { lockVersion: 1 } },
-                { session }
-              );
-            }
-
-            // Recheck availability with latest database state within the transaction
-            const availability = await AvailabilityService.checkAvailability(
-              booking.resourceId.toString(),
-              booking.startAt,
-              booking.endAt,
-              booking.quantity,
-              booking._id.toString(),
-              session
-            );
-
-            if (!availability.canRequest) {
-              throw new CapacityConflictError(
-                `Cannot approve: Insufficient available units. Available: ${availability.availableQuantity}, required: ${booking.quantity}.`,
-                availability.availableQuantity,
-                booking.quantity
-              );
-            }
-
-            booking.status = "approved";
-            booking.approvedAt = new Date();
-            if (managerNotes && managerNotes.trim()) {
-              booking.managerNotes = managerNotes.trim();
-            }
-            await booking.save({ session });
-
-            const activityData = {
-              bookingId: booking._id,
-              action: "approved" as const,
-              description: `Booking request approved by facility manager for ${booking.quantity} unit(s).`,
-              actor: { role: "manager" as const },
-              metadata: {
-                approvedAt: booking.approvedAt,
-                managerNotes: booking.managerNotes,
-              },
-            };
-
-            if (session) {
-              await ActivityLog.create([activityData], { session });
-            } else {
-              await ActivityLog.create(activityData);
-            }
-
-            const populated = await Booking.findById(booking._id)
-              .populate("resourceId", "name category location images totalQuantity status")
-              .lean();
-
-            return mapBookingDoc(populated ?? booking.toObject());
-          });
-        } catch (error: any) {
-          retries--;
-          const isTransient =
-            error?.hasErrorLabel?.("TransientTransactionError") ||
-            error?.code === 112 ||
-            error?.errorLabels?.includes?.("TransientTransactionError");
-          if (isTransient && retries > 0) {
-            await new Promise((r) => setTimeout(r, Math.random() * 50 + 20));
-            continue;
-          }
-          throw error;
-        }
+      if (!booking) {
+        const err = new Error("Booking not found");
+        err.name = "NotFoundError";
+        throw err;
       }
-      throw new Error("Approval transaction failed after maximum retries");
+
+      if (booking.status !== "pending") {
+        throw new InvalidStateTransitionError(
+          `Only pending bookings can be approved. Current status: ${booking.status}`
+        );
+      }
+
+      // Check if scheduled booking window has already expired
+      if (new Date(booking.endAt).getTime() <= Date.now()) {
+        throw new BookingExpiredError(
+          "Cannot approve an expired booking request whose end time has already elapsed."
+        );
+      }
+
+      const resource = await Resource.findById(booking.resourceId).session(session);
+
+      if (!resource) {
+        const err = new Error("Associated resource not found");
+        err.name = "NotFoundError";
+        throw err;
+      }
+
+      if (resource.status !== "active") {
+        const err = new Error(
+          `Cannot approve booking: resource is currently ${resource.status}`
+        );
+        err.name = "InactiveResourceError";
+        throw err;
+      }
+
+      // Database-level write conflict protection across distributed serverless instances:
+      // Touch/increment the resource lockVersion inside the transaction.
+      await Resource.updateOne(
+        { _id: booking.resourceId },
+        { $inc: { lockVersion: 1 } },
+        { session }
+      );
+
+      // Recheck availability with latest database state within the transaction
+      const availability = await AvailabilityService.checkAvailability(
+        booking.resourceId.toString(),
+        booking.startAt,
+        booking.endAt,
+        booking.quantity,
+        booking._id.toString(),
+        session
+      );
+
+      if (!availability.canRequest) {
+        throw new CapacityConflictError(
+          `Cannot approve: Insufficient available units. Available: ${availability.availableQuantity}, required: ${booking.quantity}.`,
+          availability.availableQuantity,
+          booking.quantity
+        );
+      }
+
+      booking.status = "approved";
+      booking.approvedAt = new Date();
+      if (managerNotes && managerNotes.trim()) {
+        booking.managerNotes = managerNotes.trim();
+      }
+      await booking.save({ session });
+
+      const activityData = {
+        bookingId: booking._id,
+        action: "approved" as const,
+        description: `Booking request approved by facility manager for ${booking.quantity} unit(s).`,
+        actor: { role: "manager" as const },
+        metadata: {
+          approvedAt: booking.approvedAt,
+          managerNotes: booking.managerNotes,
+        },
+      };
+
+      await ActivityLog.create([activityData], { session });
+
+      const populated = await Booking.findById(booking._id)
+        .session(session)
+        .populate("resourceId", "name category location images totalQuantity status")
+        .lean();
+
+      return mapBookingDoc(populated ?? booking.toObject());
     });
   }
 

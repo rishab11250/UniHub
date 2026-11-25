@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import {
   BookingLifecycleService,
   InvalidStateTransitionError,
+  TransactionConflictError,
+  TransactionsUnsupportedError,
 } from "@/services/booking-lifecycle.service";
 import { returnBookingSchema } from "@/validators/booking-lifecycle.schema";
 
@@ -54,10 +56,20 @@ export async function POST(
         { status: 200 }
       );
     } catch (err: unknown) {
-      if (err instanceof InvalidStateTransitionError) {
+      if (
+        err instanceof InvalidStateTransitionError ||
+        err instanceof TransactionConflictError
+      ) {
         return Response.json(
           { success: false, error: err.message },
           { status: 409 }
+        );
+      }
+
+      if (err instanceof TransactionsUnsupportedError) {
+        return Response.json(
+          { success: false, error: err.message },
+          { status: 503 }
         );
       }
 
