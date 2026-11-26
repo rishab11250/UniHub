@@ -275,10 +275,10 @@ export function Navbar() {
         </div>
       )}
 
-      {/* Manager Secondary Navigation Strip */}
+      {/* Manager Secondary Navigation Strip (Desktop) */}
       {isManager && (
-        <div className="w-full border-t border-border/60 bg-muted/30 overflow-hidden">
-          <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2 text-xs custom-scrollbar touch-pan-x sm:px-6 lg:px-8">
+        <div className="hidden lg:block w-full border-t border-border/60 bg-muted/30">
+          <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2 text-xs custom-scrollbar sm:px-6 lg:px-8">
             {MANAGER_SUB_LINKS.map((sub) => {
               const Icon = sub.icon;
               const isSubActive = pathname === sub.href;
