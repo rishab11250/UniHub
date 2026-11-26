@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import mongoose, { FilterQuery } from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
 import Booking, { IBookingDocument } from "@/models/Booking";
@@ -26,9 +27,15 @@ export class CapacityConflictError extends Error {
   }
 }
 
+const CODE_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
 function generateBookingCode(): string {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const randomChars = Math.random().toString(36).substring(2, 7).toUpperCase();
+  const bytes = crypto.randomBytes(5);
+  let randomChars = "";
+  for (let i = 0; i < 5; i++) {
+    randomChars += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  }
   return `UB-${dateStr}-${randomChars}`;
 }
 
@@ -126,27 +133,36 @@ export class BookingService {
       );
     }
 
-    // Generate unique booking code
-    let bookingCode = generateBookingCode();
-    let collision = await Booking.findOne({ bookingCode }).lean();
-    while (collision) {
-      bookingCode = generateBookingCode();
-      collision = await Booking.findOne({ bookingCode }).lean();
+    // Generate unique booking code and retry on unique index collision (code 11000)
+    let newBooking: IBookingDocument | null = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const bookingCode = generateBookingCode();
+      try {
+        newBooking = await Booking.create({
+          bookingCode,
+          resourceId: new mongoose.Types.ObjectId(data.resourceId),
+          studentName: data.studentName,
+          studentEmail: data.studentEmail,
+          studentId: data.studentId,
+          department: data.department,
+          purpose: data.purpose,
+          quantity: data.quantity,
+          startAt: data.startAt,
+          endAt: data.endAt,
+          status: "pending",
+        });
+        break;
+      } catch (err: any) {
+        if (err?.code === 11000 && attempt < 4) {
+          continue;
+        }
+        throw err;
+      }
     }
 
-    const newBooking = await Booking.create({
-      bookingCode,
-      resourceId: new mongoose.Types.ObjectId(data.resourceId),
-      studentName: data.studentName,
-      studentEmail: data.studentEmail,
-      studentId: data.studentId,
-      department: data.department,
-      purpose: data.purpose,
-      quantity: data.quantity,
-      startAt: data.startAt,
-      endAt: data.endAt,
-      status: "pending",
-    });
+    if (!newBooking) {
+      throw new Error("Failed to generate a unique booking code");
+    }
 
     await ActivityLog.create({
       bookingId: newBooking._id,
