@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge, getCategoryIcon } from "@/components/shared/CategoryBadge";
 import { ResourceCard } from "@/components/resources/ResourceCard";
+import { UnavailableTimesPanel } from "@/components/resources/UnavailableTimesPanel";
 
 interface ResourceDetailPageProps {
   params: Promise<{ id: string }>;
@@ -194,6 +195,12 @@ export default async function ResourceDetailPage({
               </div>
             )}
           </Card>
+
+          {/* Unavailable Times Panel (Next 14 Days, IST) */}
+          <UnavailableTimesPanel
+            resourceId={resource._id}
+            resourceStatus={resource.status}
+          />
 
           {/* Related Campus Resources */}
           {relatedResources.length > 0 && (

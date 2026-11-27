@@ -127,6 +127,36 @@ export const resourceQuerySchema = z
     }
   });
 
+export const unavailableQuerySchema = z
+  .object({
+    from: z.coerce.date({ invalid_type_error: "'from' must be a valid ISO datetime" }),
+    to: z.coerce.date({ invalid_type_error: "'to' must be a valid ISO datetime" }),
+    quantity: z.coerce
+      .number({ invalid_type_error: "'quantity' must be a valid integer" })
+      .int("'quantity' must be an integer")
+      .min(1, "'quantity' must be at least 1")
+      .default(1),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.to.getTime() <= data.from.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["to"],
+        message: "'to' must be strictly after 'from'",
+      });
+    }
+    const maxRangeMs = 31 * 24 * 60 * 60 * 1000;
+    if (data.to.getTime() - data.from.getTime() > maxRangeMs) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["to"],
+        message: "Date range cannot exceed 31 days",
+      });
+    }
+  });
+
 export type CreateResourceInput = z.infer<typeof createResourceSchema>;
 export type UpdateResourceInput = z.infer<typeof updateResourceSchema>;
 export type ResourceQueryParamsInput = z.infer<typeof resourceQuerySchema>;
+export type UnavailableQueryParamsInput = z.infer<typeof unavailableQuerySchema>;

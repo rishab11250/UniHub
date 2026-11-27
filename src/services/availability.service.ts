@@ -177,4 +177,145 @@ export class AvailabilityService {
       endAt: requestedEnd.toISOString(),
     };
   }
+
+  /**
+   * Returns merged ISO datetime windows within [from, to] where fewer than `quantity` units are free.
+   */
+  static async getUnavailableWindows(
+    resourceId: string,
+    from: Date,
+    to: Date,
+    quantity: number = 1
+  ): Promise<{
+    resourceId: string;
+    status: string;
+    usableQuantity: number;
+    quantity: number;
+    unavailableWindows: { startAt: string; endAt: string }[];
+  }> {
+    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+      throw new Error("Invalid resource ID format");
+    }
+
+    const fromMs = from.getTime();
+    const toMs = to.getTime();
+    if (toMs <= fromMs) {
+      throw new Error("End date must be strictly after start date");
+    }
+
+    await connectToDatabase();
+
+    const resource = await Resource.findById(resourceId).lean();
+    if (!resource) {
+      throw new Error("Resource not found");
+    }
+
+    const damaged = resource.damagedQuantity ?? 0;
+    const missing = resource.missingQuantity ?? 0;
+    const maintenanceQuantity = Math.max(
+      resource.maintenanceQuantity ?? 0,
+      damaged + missing
+    );
+    const usableQuantity = Math.max(0, resource.totalQuantity - maintenanceQuantity);
+
+    if (resource.status !== "active" || usableQuantity < quantity) {
+      return {
+        resourceId,
+        status: resource.status,
+        usableQuantity,
+        quantity,
+        unavailableWindows: [
+          { startAt: from.toISOString(), endAt: to.toISOString() },
+        ],
+      };
+    }
+
+    const activeBookings = await Booking.find({
+      resourceId: new mongoose.Types.ObjectId(resourceId),
+      $or: [
+        {
+          status: "approved",
+          startAt: { $lt: to },
+          endAt: { $gt: from },
+        },
+        {
+          status: "issued",
+          startAt: { $lt: to },
+          returnedAt: null,
+        },
+      ],
+    })
+      .select("status startAt endAt returnedAt quantity")
+      .lean();
+
+    if (activeBookings.length === 0) {
+      return {
+        resourceId,
+        status: resource.status,
+        usableQuantity,
+        quantity,
+        unavailableWindows: [],
+      };
+    }
+
+    const events: { time: number; delta: number }[] = [];
+    for (const b of activeBookings) {
+      const s = Math.max(fromMs, new Date(b.startAt).getTime());
+      const isIssuedUnreturned = b.status === "issued" && !b.returnedAt;
+      const e = isIssuedUnreturned
+        ? toMs
+        : Math.min(toMs, new Date(b.endAt).getTime());
+      if (s < e) {
+        events.push({ time: s, delta: b.quantity });
+        events.push({ time: e, delta: -b.quantity });
+      }
+    }
+
+    if (events.length === 0) {
+      return {
+        resourceId,
+        status: resource.status,
+        usableQuantity,
+        quantity,
+        unavailableWindows: [],
+      };
+    }
+
+    events.sort((a, b) => a.time - b.time || a.delta - b.delta);
+
+    const blocked: { start: number; end: number }[] = [];
+    let runningReserved = 0;
+    let i = 0;
+
+    while (i < events.length) {
+      const t = events[i].time;
+      while (i < events.length && events[i].time === t) {
+        runningReserved += events[i].delta;
+        i++;
+      }
+      const nextT = i < events.length ? events[i].time : toMs;
+      if (t < nextT) {
+        const free = Math.max(0, usableQuantity - Math.min(runningReserved, usableQuantity));
+        if (free < quantity) {
+          const prev = blocked[blocked.length - 1];
+          if (prev && prev.end === t) {
+            prev.end = nextT;
+          } else {
+            blocked.push({ start: t, end: nextT });
+          }
+        }
+      }
+    }
+
+    return {
+      resourceId,
+      status: resource.status,
+      usableQuantity,
+      quantity,
+      unavailableWindows: blocked.map((w) => ({
+        startAt: new Date(w.start).toISOString(),
+        endAt: new Date(w.end).toISOString(),
+      })),
+    };
+  }
 }

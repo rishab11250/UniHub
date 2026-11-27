@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
+import { formatIST } from "@/lib/format";
 
 interface BookingFormProps {
   resource: IResource;
@@ -87,6 +88,7 @@ export function BookingForm({
   });
 
   const [availability, setAvailability] = React.useState<AvailabilityResult | null>(null);
+  const [blockedWindows, setBlockedWindows] = React.useState<{ startAt: string; endAt: string }[]>([]);
   const [checkingAvailability, setCheckingAvailability] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -137,18 +139,33 @@ export function BookingForm({
           quantity: String(formData.quantity),
         });
 
-        const res = await fetch(
-          `/api/resources/${resource._id}/availability?${params.toString()}`
-        );
+        const [res, unavailRes] = await Promise.all([
+          fetch(`/api/resources/${resource._id}/availability?${params.toString()}`),
+          fetch(
+            `/api/resources/${resource._id}/unavailable?${new URLSearchParams({
+              from: startDate.toISOString(),
+              to: endDate.toISOString(),
+              quantity: String(formData.quantity),
+            }).toString()}`
+          ),
+        ]);
         const json = await res.json();
+        const unavailJson = await unavailRes.json().catch(() => null);
 
         if (res.ok && json.success) {
           setAvailability(json.data);
         } else {
           setAvailability(null);
         }
+
+        if (unavailRes.ok && unavailJson?.success) {
+          setBlockedWindows(unavailJson.data?.unavailableWindows ?? []);
+        } else {
+          setBlockedWindows([]);
+        }
       } catch {
         setAvailability(null);
+        setBlockedWindows([]);
       } finally {
         setCheckingAvailability(false);
       }
@@ -422,7 +439,7 @@ export function BookingForm({
             </div>
 
             {/* Live Availability Feedback Badge */}
-            <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs">
+            <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-[11px] font-medium">Availability:</span>
                 {checkingAvailability ? (
@@ -447,6 +464,18 @@ export function BookingForm({
                   <span className="text-muted-foreground text-[11px]">Specify dates</span>
                 )}
               </div>
+              {!checkingAvailability && !isDateInvalid && blockedWindows.length > 0 && (
+                <div className="border-t border-border/60 pt-2 text-[11px] text-destructive space-y-1">
+                  <div className="font-semibold">Blocked windows in selected range (IST):</div>
+                  <ul className="space-y-0.5 font-mono">
+                    {blockedWindows.map((w, idx) => (
+                      <li key={idx}>
+                        {formatIST(w.startAt)} – {formatIST(w.endAt)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
         </Card>
