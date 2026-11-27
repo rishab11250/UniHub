@@ -8,12 +8,19 @@ import { BookingForm } from "@/components/bookings/BookingForm";
 
 interface BookPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    from?: string;
+    to?: string;
+    quantity?: string;
+  }>;
 }
 
 export const dynamic = "force-dynamic";
 
-export default async function BookResourcePage({ params }: BookPageProps) {
+export default async function BookResourcePage({ params, searchParams }: BookPageProps) {
   const { id } = await params;
+  const { from, to, quantity } = (await searchParams) || {};
+  const parsedQty = quantity ? Math.max(1, parseInt(quantity, 10) || 1) : undefined;
 
   let resource = null;
   try {
@@ -87,7 +94,12 @@ export default async function BookResourcePage({ params }: BookPageProps) {
       </div>
 
       {/* Interactive Booking Form */}
-      <BookingForm resource={resource} />
+      <BookingForm
+        resource={resource}
+        initialFrom={from}
+        initialTo={to}
+        initialQuantity={parsedQty}
+      />
     </div>
   );
 }

@@ -17,6 +17,7 @@ export interface IResource {
   damagedQuantity?: number;
   missingQuantity?: number;
   lockVersion?: number;
+  availableQuantity?: number;
   images: string[];
   instructions?: string;
   status: ResourceStatus;

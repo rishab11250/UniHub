@@ -4,6 +4,59 @@ import Resource from "@/models/Resource";
 import Booking from "@/models/Booking";
 import { AvailabilityResult } from "@/types";
 
+export interface ReservationWindowLike {
+  status: string;
+  startAt: Date | string;
+  endAt: Date | string;
+  returnedAt?: Date | string | null;
+  quantity: number;
+}
+
+/**
+ * Pure helper that computes peak concurrent reserved units over [windowStart, windowEnd).
+ * Only approved bookings and issued bookings with no returnedAt consume inventory.
+ */
+export function computePeakReserved(
+  bookings: ReservationWindowLike[],
+  windowStart: Date,
+  windowEnd: Date
+): number {
+  if (bookings.length === 0) return 0;
+
+  const sReq = windowStart.getTime();
+  const eReq = windowEnd.getTime();
+  const checkpoints = new Set<number>([sReq]);
+
+  for (const b of bookings) {
+    const bStart = new Date(b.startAt).getTime();
+    if (bStart >= sReq && bStart < eReq) {
+      checkpoints.add(bStart);
+    }
+  }
+
+  let peakReserved = 0;
+
+  for (const t of Array.from(checkpoints)) {
+    let currentReservedAtT = 0;
+
+    for (const b of bookings) {
+      const bStart = new Date(b.startAt).getTime();
+      const isIssuedUnreturned = b.status === "issued" && !b.returnedAt;
+      const bEnd = isIssuedUnreturned ? Infinity : new Date(b.endAt).getTime();
+
+      if (bStart <= t && t < bEnd) {
+        currentReservedAtT += b.quantity;
+      }
+    }
+
+    if (currentReservedAtT > peakReserved) {
+      peakReserved = currentReservedAtT;
+    }
+  }
+
+  return peakReserved;
+}
+
 export class AvailabilityService {
   /**
    * Calculates real-time capacity and inventory availability for a given resource and time window.
@@ -102,39 +155,11 @@ export class AvailabilityService {
       };
     }
 
-    // Determine peak concurrent reserved quantity throughout [requestedStart, requestedEnd)
-    const checkpoints = new Set<number>();
-    checkpoints.add(sReq);
-
-    for (const b of activeBookings) {
-      const bStart = new Date(b.startAt).getTime();
-      if (bStart >= sReq && bStart < eReq) {
-        checkpoints.add(bStart);
-      }
-    }
-
-    let peakReserved = 0;
-
-    for (const t of Array.from(checkpoints)) {
-      let currentReservedAtT = 0;
-
-      for (const b of activeBookings) {
-        const bStart = new Date(b.startAt).getTime();
-        const isIssuedUnreturned = b.status === "issued" && !b.returnedAt;
-        const bEnd = isIssuedUnreturned
-          ? Infinity
-          : new Date(b.endAt).getTime();
-
-        // Booking is active at time t if bStart <= t < bEnd
-        if (bStart <= t && t < bEnd) {
-          currentReservedAtT += b.quantity;
-        }
-      }
-
-      if (currentReservedAtT > peakReserved) {
-        peakReserved = currentReservedAtT;
-      }
-    }
+    const peakReserved = computePeakReserved(
+      activeBookings,
+      requestedStart,
+      requestedEnd
+    );
 
     // Clamp reserved quantity to usable capacity
     const reservedQuantity = Math.min(peakReserved, usableQuantity);

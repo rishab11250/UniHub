@@ -11,10 +11,11 @@ export async function GET(request: NextRequest) {
     const parsedQuery = resourceQuerySchema.safeParse(searchParams);
 
     if (!parsedQuery.success) {
+      const firstIssue = parsedQuery.error.issues[0]?.message || "Invalid query parameters";
       return Response.json(
         {
           success: false,
-          error: "Invalid query parameters",
+          error: firstIssue,
           details: parsedQuery.error.flatten().fieldErrors,
         },
         { status: 400 }

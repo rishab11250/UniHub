@@ -32,6 +32,9 @@ import { CategoryBadge } from "@/components/shared/CategoryBadge";
 
 interface BookingFormProps {
   resource: IResource;
+  initialFrom?: string;
+  initialTo?: string;
+  initialQuantity?: number;
 }
 
 function formatToDatetimeLocal(date: Date): string {
@@ -43,7 +46,12 @@ function formatToDatetimeLocal(date: Date): string {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
-export function BookingForm({ resource }: BookingFormProps) {
+export function BookingForm({
+  resource,
+  initialFrom,
+  initialTo,
+  initialQuantity,
+}: BookingFormProps) {
   // Default: start tomorrow at 09:00, end tomorrow at 17:00
   const defaultStart = new Date(Date.now() + 24 * 3600 * 1000);
   defaultStart.setHours(9, 0, 0, 0);
@@ -51,15 +59,31 @@ export function BookingForm({ resource }: BookingFormProps) {
   const defaultEnd = new Date(Date.now() + 24 * 3600 * 1000);
   defaultEnd.setHours(17, 0, 0, 0);
 
+  const parsedStart = initialFrom ? new Date(initialFrom) : null;
+  const parsedEnd = initialTo ? new Date(initialTo) : null;
+
+  const initialStartStr =
+    parsedStart && !isNaN(parsedStart.getTime())
+      ? formatToDatetimeLocal(parsedStart)
+      : formatToDatetimeLocal(defaultStart);
+  const initialEndStr =
+    parsedEnd && !isNaN(parsedEnd.getTime())
+      ? formatToDatetimeLocal(parsedEnd)
+      : formatToDatetimeLocal(defaultEnd);
+  const safeInitialQty =
+    initialQuantity && initialQuantity >= 1
+      ? Math.min(initialQuantity, resource.totalQuantity)
+      : 1;
+
   const [formData, setFormData] = React.useState({
     studentName: "",
     studentEmail: "",
     studentId: "",
     department: "",
     purpose: "",
-    quantity: 1,
-    startAt: formatToDatetimeLocal(defaultStart),
-    endAt: formatToDatetimeLocal(defaultEnd),
+    quantity: safeInitialQty,
+    startAt: initialStartStr,
+    endAt: initialEndStr,
   });
 
   const [availability, setAvailability] = React.useState<AvailabilityResult | null>(null);

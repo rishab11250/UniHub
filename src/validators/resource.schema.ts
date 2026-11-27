@@ -97,10 +97,35 @@ export const resourceQuerySchema = z
     search: z.string().trim().optional(),
     category: z.string().trim().optional(),
     status: z.enum(RESOURCE_STATUSES).optional(),
+    from: z.coerce.date({ invalid_type_error: "'from' must be a valid ISO datetime" }).optional(),
+    to: z.coerce.date({ invalid_type_error: "'to' must be a valid ISO datetime" }).optional(),
+    quantity: z.coerce
+      .number({ invalid_type_error: "'quantity' must be a valid integer" })
+      .int("'quantity' must be an integer")
+      .min(1, "'quantity' must be at least 1")
+      .default(1),
     page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(50).default(12),
+    limit: z.coerce.number().int().min(1).max(100).default(12),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasFrom = data.from !== undefined;
+    const hasTo = data.to !== undefined;
+    if (hasFrom !== hasTo) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: hasFrom ? ["to"] : ["from"],
+        message: "Both 'from' and 'to' query parameters are required together",
+      });
+    }
+    if (hasFrom && hasTo && data.to!.getTime() <= data.from!.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["to"],
+        message: "'to' must be strictly after 'from'",
+      });
+    }
+  });
 
 export type CreateResourceInput = z.infer<typeof createResourceSchema>;
 export type UpdateResourceInput = z.infer<typeof updateResourceSchema>;

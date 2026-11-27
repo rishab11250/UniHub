@@ -1,3 +1,4 @@
+import * as React from "react";
 import Link from "next/link";
 import { MapPin, Box, ArrowRight, CalendarPlus, Sparkles } from "lucide-react";
 import { IResource } from "@/types";
@@ -8,11 +9,29 @@ import { CategoryBadge, getCategoryIcon } from "@/components/shared/CategoryBadg
 
 interface ResourceCardProps {
   resource: IResource;
+  bookingParams?: {
+    from?: string;
+    to?: string;
+    quantity?: number;
+  };
 }
 
-export function ResourceCard({ resource }: ResourceCardProps) {
+export function ResourceCard({ resource, bookingParams }: ResourceCardProps) {
   const isAvailable = resource.status === "active";
   const usable = resource.totalQuantity - (resource.maintenanceQuantity || 0);
+
+  const bookHref = React.useMemo(() => {
+    const base = `/resources/${resource._id}/book`;
+    if (!bookingParams?.from || !bookingParams?.to) return base;
+    const sp = new URLSearchParams({
+      from: bookingParams.from,
+      to: bookingParams.to,
+    });
+    if (bookingParams.quantity && bookingParams.quantity > 1) {
+      sp.set("quantity", String(bookingParams.quantity));
+    }
+    return `${base}?${sp.toString()}`;
+  }, [resource._id, bookingParams]);
 
   return (
     <Card className="group flex flex-col justify-between overflow-hidden border border-border/80 bg-card transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
@@ -67,10 +86,16 @@ export function ResourceCard({ resource }: ResourceCardProps) {
             <div className="flex items-center justify-between text-xs pt-1">
               <span className="flex items-center gap-1">
                 <Box className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span>Total Fleet:</span>
+                <span>
+                  {typeof resource.availableQuantity === "number"
+                    ? "Available for period:"
+                    : "Total Fleet:"}
+                </span>
               </span>
               <span className="font-semibold text-foreground">
-                {resource.totalQuantity} unit{resource.totalQuantity > 1 ? "s" : ""}
+                {typeof resource.availableQuantity === "number"
+                  ? `${resource.availableQuantity} / ${resource.totalQuantity} unit${resource.totalQuantity > 1 ? "s" : ""}`
+                  : `${resource.totalQuantity} unit${resource.totalQuantity > 1 ? "s" : ""}`}
               </span>
             </div>
 
@@ -108,7 +133,7 @@ export function ResourceCard({ resource }: ResourceCardProps) {
             className="flex-1 gap-1 text-xs h-8 shadow-xs font-semibold"
             asChild
           >
-            <Link href={`/resources/${resource._id}/book`}>
+            <Link href={bookHref}>
               <CalendarPlus className="h-3.5 w-3.5" />
               <span>Reserve</span>
             </Link>

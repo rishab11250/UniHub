@@ -2,6 +2,7 @@ import mongoose, { FilterQuery } from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
 import Resource, { IResourceDocument } from "@/models/Resource";
 import Booking from "@/models/Booking";
+import { computePeakReserved } from "@/services/availability.service";
 import {
   CreateResourceInput,
   UpdateResourceInput,
@@ -78,14 +79,15 @@ function mapResourceDocument(doc: {
 
 export class ResourceService {
   /**
-   * List resources with safe search, category/status filtering, and pagination.
+   * List resources with safe search, category/status filtering, optional period availability filtering, and pagination.
    */
   static async listResources(
-    params: ResourceQueryParamsInput
+    params: Omit<ResourceQueryParamsInput, "quantity"> & { quantity?: number }
   ): Promise<PaginatedResponse<IResource>> {
     await connectToDatabase();
 
-    const { page, limit, search, category, status } = params;
+    const { page, limit, search, category, status, from, to } = params;
+    const requestedQty = params.quantity ?? 1;
     const query: FilterQuery<IResourceDocument> = {};
 
     if (category) {
@@ -107,6 +109,93 @@ export class ResourceService {
     }
 
     const skip = (page - 1) * limit;
+
+    // Period availability filtering: single batch query for active bookings (no N+1)
+    if (from && to) {
+      const resources = await Resource.find(query)
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (resources.length === 0) {
+        return {
+          success: true,
+          data: [],
+          pagination: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: page > 1,
+          },
+        };
+      }
+
+      const resourceIds = resources.map((r) => r._id);
+      const activeBookings = await Booking.find({
+        resourceId: { $in: resourceIds },
+        $or: [
+          {
+            status: "approved",
+            startAt: { $lt: to },
+            endAt: { $gt: from },
+          },
+          {
+            status: "issued",
+            startAt: { $lt: to },
+            returnedAt: null,
+          },
+        ],
+      })
+        .select("resourceId status startAt endAt returnedAt quantity")
+        .lean();
+
+      const bookingsByResource = new Map<string, typeof activeBookings>();
+      for (const b of activeBookings) {
+        const key = b.resourceId.toString();
+        const arr = bookingsByResource.get(key);
+        if (arr) arr.push(b);
+        else bookingsByResource.set(key, [b]);
+      }
+
+      const availableItems: IResource[] = [];
+      for (const r of resources) {
+        let availableQuantity = 0;
+        if (r.status === "active") {
+          const damaged = r.damagedQuantity ?? 0;
+          const missing = r.missingQuantity ?? 0;
+          const maintenance = Math.max(r.maintenanceQuantity ?? 0, damaged + missing);
+          const usableQuantity = Math.max(0, r.totalQuantity - maintenance);
+          const resBookings = bookingsByResource.get(r._id.toString()) ?? [];
+          const peakReserved = computePeakReserved(resBookings, from, to);
+          const reservedQuantity = Math.min(peakReserved, usableQuantity);
+          availableQuantity = Math.max(0, usableQuantity - reservedQuantity);
+        }
+
+        if (availableQuantity >= requestedQty) {
+          const mapped = mapResourceDocument(r);
+          mapped.availableQuantity = availableQuantity;
+          availableItems.push(mapped);
+        }
+      }
+
+      const total = availableItems.length;
+      const totalPages = Math.ceil(total / limit) || 1;
+      const paged = availableItems.slice(skip, skip + limit);
+
+      return {
+        success: true,
+        data: paged,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+        },
+      };
+    }
 
     const [resources, total] = await Promise.all([
       Resource.find(query)

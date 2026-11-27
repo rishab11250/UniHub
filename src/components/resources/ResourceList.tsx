@@ -34,6 +34,10 @@ export function ResourceList({
   const [search, setSearch] = React.useState("");
   const [category, setCategory] = React.useState<string>(initialCategory);
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [fromInput, setFromInput] = React.useState<string>("");
+  const [toInput, setToInput] = React.useState<string>("");
+  const [quantityInput, setQuantityInput] = React.useState<number>(1);
+  const [periodError, setPeriodError] = React.useState<string | null>(null);
   const [sortBy, setSortBy] = React.useState<string>("name-asc");
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -41,7 +45,32 @@ export function ResourceList({
   const isInitialMount = React.useRef(true);
 
   const fetchResources = React.useCallback(
-    async (searchTerm: string, cat: string, stat: string) => {
+    async (
+      searchTerm: string,
+      cat: string,
+      stat: string,
+      fromVal: string,
+      toVal: string,
+      qtyVal: number
+    ) => {
+      if (fromVal || toVal) {
+        if (!fromVal || !toVal) {
+          setPeriodError("Select both start and end date/time to filter by availability.");
+          return;
+        }
+        const fromDate = new Date(fromVal);
+        const toDate = new Date(toVal);
+        if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+          setPeriodError("Please enter valid start and end dates.");
+          return;
+        }
+        if (toDate.getTime() <= fromDate.getTime()) {
+          setPeriodError("End date/time must be strictly after start date/time.");
+          return;
+        }
+      }
+
+      setPeriodError(null);
       setIsLoading(true);
       setError(null);
 
@@ -50,6 +79,11 @@ export function ResourceList({
         if (searchTerm.trim()) params.set("search", searchTerm.trim());
         if (cat !== "all") params.set("category", cat);
         if (stat !== "all") params.set("status", stat);
+        if (fromVal && toVal) {
+          params.set("from", new Date(fromVal).toISOString());
+          params.set("to", new Date(toVal).toISOString());
+          params.set("quantity", String(Math.max(1, Math.floor(qtyVal) || 1)));
+        }
         params.set("limit", "100");
 
         const res = await fetch(`/api/resources?${params.toString()}`);
@@ -70,7 +104,7 @@ export function ResourceList({
     []
   );
 
-  // Trigger search with debounce when search/category/status changes
+  // Trigger search with debounce when filters change
   React.useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
@@ -78,11 +112,11 @@ export function ResourceList({
     }
 
     const timer = setTimeout(() => {
-      fetchResources(search, category, statusFilter);
+      fetchResources(search, category, statusFilter, fromInput, toInput, quantityInput);
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [search, category, statusFilter, fetchResources]);
+  }, [search, category, statusFilter, fromInput, toInput, quantityInput, fetchResources]);
 
   // Client-side sorting
   const sortedResources = React.useMemo(() => {
@@ -100,14 +134,38 @@ export function ResourceList({
     }
   }, [resources, sortBy]);
 
-  const hasActiveFilters = search.trim() !== "" || category !== "all" || statusFilter !== "all";
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    category !== "all" ||
+    statusFilter !== "all" ||
+    fromInput !== "" ||
+    toInput !== "" ||
+    quantityInput !== 1;
+
+  const activeBookingParams = React.useMemo(() => {
+    if (!fromInput || !toInput || periodError) return undefined;
+    const f = new Date(fromInput);
+    const t = new Date(toInput);
+    if (isNaN(f.getTime()) || isNaN(t.getTime()) || t.getTime() <= f.getTime()) {
+      return undefined;
+    }
+    return {
+      from: f.toISOString(),
+      to: t.toISOString(),
+      quantity: Math.max(1, Math.floor(quantityInput) || 1),
+    };
+  }, [fromInput, toInput, quantityInput, periodError]);
 
   const handleResetFilters = () => {
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
+    setFromInput("");
+    setToInput("");
+    setQuantityInput(1);
+    setPeriodError(null);
     setSortBy("name-asc");
-    fetchResources("", "all", "all");
+    fetchResources("", "all", "all", "", "", 1);
   };
 
   return (
@@ -145,7 +203,8 @@ export function ResourceList({
       </div>
 
       {/* Search and Filters Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-xs">
+      <div className="space-y-3 rounded-xl border border-border/80 bg-card p-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Search Input */}
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -207,8 +266,53 @@ export function ResourceList({
               title="Reset all filters"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden sm:inline">Clear</span>
             </Button>
+          )}
+        </div>
+        </div>
+
+        {/* Availability Period Filter */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 pt-2.5 border-t border-border/60 text-xs">
+          <span className="font-semibold text-muted-foreground shrink-0">
+            Available for period:
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 min-w-0">
+            <label className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 h-9 min-w-0">
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">From:</span>
+              <input
+                type="datetime-local"
+                aria-label="Available from"
+                value={fromInput}
+                onChange={(e) => setFromInput(e.target.value)}
+                className="bg-transparent text-xs text-foreground focus:outline-none w-full min-w-0"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 h-9 min-w-0">
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">To:</span>
+              <input
+                type="datetime-local"
+                aria-label="Available to"
+                value={toInput}
+                onChange={(e) => setToInput(e.target.value)}
+                className="bg-transparent text-xs text-foreground focus:outline-none w-full min-w-0"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 h-9 min-w-0">
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">Qty:</span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                aria-label="Requested quantity"
+                value={quantityInput}
+                onChange={(e) => setQuantityInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                className="bg-transparent text-xs font-semibold text-foreground focus:outline-none w-full min-w-0"
+              />
+            </label>
+          </div>
+          {periodError && (
+            <span className="text-[11px] font-medium text-destructive">{periodError}</span>
           )}
         </div>
       </div>
@@ -243,7 +347,7 @@ export function ResourceList({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => fetchResources(search, category, statusFilter)}
+            onClick={() => fetchResources(search, category, statusFilter, fromInput, toInput, quantityInput)}
             className="h-7 text-xs"
           >
             Retry
@@ -273,7 +377,11 @@ export function ResourceList({
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {sortedResources.map((resource) => (
-            <ResourceCard key={resource._id} resource={resource} />
+            <ResourceCard
+              key={resource._id}
+              resource={resource}
+              bookingParams={activeBookingParams}
+            />
           ))}
         </div>
       )}
