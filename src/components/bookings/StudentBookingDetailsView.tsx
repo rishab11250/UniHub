@@ -425,7 +425,9 @@ export function StudentBookingDetailsView({
                 </div>
                 <div className="flex-1 space-y-0.5">
                   <div className="flex items-center justify-between font-semibold">
-                    <span className="capitalize text-foreground">{log.action}</span>
+                    <span className="capitalize text-foreground">
+                      {log.action === "returned" ? "Completed" : log.action}
+                    </span>
                     <span className="text-muted-foreground text-[10px]">
                       {new Date(log.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                     </span>
