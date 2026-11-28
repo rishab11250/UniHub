@@ -86,12 +86,17 @@ export class ResourceService {
   ): Promise<PaginatedResponse<IResource>> {
     await connectToDatabase();
 
-    const { page, limit, search, category, status, from, to } = params;
+    const { page, limit, search, category, building, status, from, to } = params;
     const requestedQty = params.quantity ?? 1;
     const query: FilterQuery<IResourceDocument> = {};
 
     if (category) {
       query.category = String(category);
+    }
+
+    if (building) {
+      const sanitizedBuilding = escapeRegex(building.trim());
+      query["location.building"] = { $regex: `^${sanitizedBuilding}$`, $options: "i" };
     }
 
     if (status) {
@@ -220,6 +225,18 @@ export class ResourceService {
         hasPrevPage: page > 1,
       },
     };
+  }
+
+  /**
+   * Retrieve sorted distinct building names across all resources.
+   */
+  static async listBuildings(): Promise<string[]> {
+    await connectToDatabase();
+    const buildings = await Resource.distinct("location.building");
+    return buildings
+      .filter((b): b is string => typeof b === "string" && b.trim().length > 0)
+      .map((b) => b.trim())
+      .sort((a, b) => a.localeCompare(b));
   }
 
   /**

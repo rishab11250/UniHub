@@ -31,8 +31,10 @@ export function ResourceList({
   initialCategory = "all",
 }: ResourceListProps) {
   const [resources, setResources] = React.useState<IResource[]>(initialResources);
+  const [buildings, setBuildings] = React.useState<string[]>([]);
   const [search, setSearch] = React.useState("");
   const [category, setCategory] = React.useState<string>(initialCategory);
+  const [building, setBuilding] = React.useState<string>("all");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [fromInput, setFromInput] = React.useState<string>("");
   const [toInput, setToInput] = React.useState<string>("");
@@ -44,10 +46,26 @@ export function ResourceList({
 
   const isInitialMount = React.useRef(true);
 
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/resources/buildings")
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json?.success && Array.isArray(json.data)) {
+          setBuildings(json.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const fetchResources = React.useCallback(
     async (
       searchTerm: string,
       cat: string,
+      bldg: string,
       stat: string,
       fromVal: string,
       toVal: string,
@@ -78,6 +96,7 @@ export function ResourceList({
         const params = new URLSearchParams();
         if (searchTerm.trim()) params.set("search", searchTerm.trim());
         if (cat !== "all") params.set("category", cat);
+        if (bldg !== "all") params.set("building", bldg);
         if (stat !== "all") params.set("status", stat);
         if (fromVal && toVal) {
           params.set("from", new Date(fromVal).toISOString());
@@ -112,11 +131,11 @@ export function ResourceList({
     }
 
     const timer = setTimeout(() => {
-      fetchResources(search, category, statusFilter, fromInput, toInput, quantityInput);
+      fetchResources(search, category, building, statusFilter, fromInput, toInput, quantityInput);
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [search, category, statusFilter, fromInput, toInput, quantityInput, fetchResources]);
+  }, [search, category, building, statusFilter, fromInput, toInput, quantityInput, fetchResources]);
 
   // Client-side sorting
   const sortedResources = React.useMemo(() => {
@@ -137,6 +156,7 @@ export function ResourceList({
   const hasActiveFilters =
     search.trim() !== "" ||
     category !== "all" ||
+    building !== "all" ||
     statusFilter !== "all" ||
     fromInput !== "" ||
     toInput !== "" ||
@@ -159,13 +179,14 @@ export function ResourceList({
   const handleResetFilters = () => {
     setSearch("");
     setCategory("all");
+    setBuilding("all");
     setStatusFilter("all");
     setFromInput("");
     setToInput("");
     setQuantityInput(1);
     setPeriodError(null);
     setSortBy("name-asc");
-    fetchResources("", "all", "all", "", "", 1);
+    fetchResources("", "all", "all", "all", "", "", 1);
   };
 
   return (
@@ -227,7 +248,25 @@ export function ResourceList({
         </div>
 
         {/* Filter & Sort Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Building Location Filter */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 text-xs text-muted-foreground h-9">
+            <span className="text-[11px] font-medium">Location:</span>
+            <select
+              aria-label="Filter by building"
+              value={building}
+              onChange={(e) => setBuilding(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer max-w-[140px]"
+            >
+              <option value="all">All Buildings</option>
+              {buildings.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Availability Filter */}
           <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/50 px-2.5 py-1 text-xs text-muted-foreground h-9">
             <span className="text-[11px] font-medium">Status:</span>
@@ -347,7 +386,7 @@ export function ResourceList({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => fetchResources(search, category, statusFilter, fromInput, toInput, quantityInput)}
+            onClick={() => fetchResources(search, category, building, statusFilter, fromInput, toInput, quantityInput)}
             className="h-7 text-xs"
           >
             Retry

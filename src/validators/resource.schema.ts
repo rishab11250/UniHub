@@ -96,6 +96,7 @@ export const resourceQuerySchema = z
   .object({
     search: z.string().trim().optional(),
     category: z.string().trim().optional(),
+    building: z.string().trim().optional(),
     status: z.enum(RESOURCE_STATUSES).optional(),
     from: z.coerce.date({ invalid_type_error: "'from' must be a valid ISO datetime" }).optional(),
     to: z.coerce.date({ invalid_type_error: "'to' must be a valid ISO datetime" }).optional(),
