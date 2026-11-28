@@ -63,7 +63,7 @@ export function StatusBadge({ status, className, showIcon = true }: StatusBadgeP
           )}
         >
           {showIcon && <PackageCheck className="h-3 w-3 text-indigo-600 dark:text-indigo-400 shrink-0" />}
-          <span>Checked Out</span>
+          <span>Issued</span>
         </Badge>
       );
 
@@ -77,7 +77,7 @@ export function StatusBadge({ status, className, showIcon = true }: StatusBadgeP
           )}
         >
           {showIcon && <RotateCcw className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
-          <span>Returned</span>
+          <span>Completed</span>
         </Badge>
       );
 

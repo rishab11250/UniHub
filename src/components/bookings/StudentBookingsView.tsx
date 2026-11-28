@@ -189,7 +189,7 @@ export function StudentBookingsView() {
                 className="h-8 text-xs capitalize rounded-lg font-medium"
                 onClick={() => setStatusFilter(st)}
               >
-                {st} ({count})
+                {st === "returned" ? "Completed" : st} ({count})
               </Button>
             );
           })}

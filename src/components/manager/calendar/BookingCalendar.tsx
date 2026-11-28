@@ -358,7 +358,7 @@ export function BookingCalendar({ initialEvents = [], categories = [], resources
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
                 <option value="issued">Issued</option>
-                <option value="returned">Returned</option>
+                <option value="returned">Completed (returned)</option>
                 <option value="rejected">Rejected</option>
                 <option value="cancelled">Cancelled</option>
               </select>

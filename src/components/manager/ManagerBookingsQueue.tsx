@@ -453,7 +453,7 @@ export function ManagerBookingsQueue({
               <option value="all">All Statuses</option>
               {BOOKING_STATUSES.map((st) => (
                 <option key={st} value={st} className="capitalize">
-                  {st}
+                  {st === "returned" ? "Completed (returned)" : st}
                 </option>
               ))}
             </select>

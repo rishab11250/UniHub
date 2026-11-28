@@ -135,13 +135,13 @@ export function StudentBookingDetailsView({
     },
     {
       key: "issued",
-      label: "Checked Out",
+      label: "Issued",
       done: ["issued", "returned"].includes(booking.status),
       current: booking.status === "issued",
     },
     {
       key: "returned",
-      label: "Return Inspected",
+      label: "Completed",
       done: booking.status === "returned",
       current: booking.status === "returned",
     },
