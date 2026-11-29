@@ -150,29 +150,127 @@ const DEMO_RESOURCES = [
   },
 ];
 
+function getDatabaseNameFromUri(uri) {
+  try {
+    const parsed = new URL(uri);
+    const dbName = parsed.pathname.replace(/^\//, "");
+    return dbName || "(default)";
+  } catch {
+    return "(unknown)";
+  }
+}
+
+const args = new Set(process.argv.slice(2));
+const hasConfirm = args.has("--confirm");
+const isReset = args.has("--reset");
+const isListSuspect = args.has("--list-suspect");
+
+async function listSuspectRecords(db) {
+  const suspectRegex = /phase|test|race condition|p4-|concurrent protection|dummy|asdf|ultra-hd/i;
+
+  const allResources = await db
+    .collection("resources")
+    .find({}, { projection: { _id: 1, name: 1, createdAt: 1 } })
+    .toArray();
+
+  const nameCounts = new Map();
+  for (const r of allResources) {
+    const key = (r.name || "").trim().toLowerCase();
+    nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+  }
+
+  const suspectResources = allResources.filter((r) => {
+    const name = r.name || "";
+    const isDup = (nameCounts.get(name.trim().toLowerCase()) || 0) > 1;
+    return suspectRegex.test(name) || isDup;
+  });
+
+  const suspectBookings = await db
+    .collection("bookings")
+    .find(
+      {
+        $or: [
+          { bookingCode: { $regex: suspectRegex } },
+          { purpose: { $regex: suspectRegex } },
+          { studentName: { $regex: suspectRegex } },
+          { studentEmail: { $regex: suspectRegex } },
+        ],
+      },
+      { projection: { _id: 1, bookingCode: 1, purpose: 1, createdAt: 1 } }
+    )
+    .toArray();
+
+  console.log(`\nSuspect resources (${suspectResources.length}):`);
+  for (const r of suspectResources) {
+    console.log(`  - _id: ${r._id} | name: "${r.name}" | createdAt: ${r.createdAt || "n/a"}`);
+  }
+
+  console.log(`\nSuspect bookings (${suspectBookings.length}):`);
+  for (const b of suspectBookings) {
+    console.log(`  - _id: ${b._id} | code: "${b.bookingCode}" | createdAt: ${b.createdAt || "n/a"}`);
+  }
+}
+
+async function resetSeededRecords(db) {
+  const seededBookings = await db
+    .collection("bookings")
+    .find({ seeded: true }, { projection: { _id: 1 } })
+    .toArray();
+  const seededBookingIds = seededBookings.map((b) => b._id);
+
+  const delLogs = await db.collection("activitylogs").deleteMany({
+    $or: [{ seeded: true }, { bookingId: { $in: seededBookingIds } }],
+  });
+  const delBookings = await db.collection("bookings").deleteMany({ seeded: true });
+  const delResources = await db.collection("resources").deleteMany({ seeded: true });
+
+  console.log(
+    `Reset complete (seeded=true only): removed ${delResources.deletedCount} resources, ${delBookings.deletedCount} bookings, ${delLogs.deletedCount} activity logs.`
+  );
+}
+
 async function seed() {
-  console.log("Connecting to database at:", DB_URI);
+  const targetDbName = getDatabaseNameFromUri(DB_URI);
+  console.log(`Target database: ${targetDbName}`);
+
+  if (isListSuspect) {
+    await mongoose.connect(DB_URI);
+    await listSuspectRecords(mongoose.connection.db);
+    await mongoose.disconnect();
+    return;
+  }
+
+  if (isReset) {
+    if (!hasConfirm) {
+      console.error(
+        `Refusing to reset seeded records without --confirm.\n` +
+          `Would delete ONLY documents with seeded: true from resources, bookings, and activitylogs in database "${targetDbName}".\n` +
+          `Re-run with: node src/scripts/seed-demo.js --reset --confirm`
+      );
+      process.exit(1);
+    }
+    await mongoose.connect(DB_URI);
+    const db = mongoose.connection.db;
+    console.log(`Connected to database: ${db.databaseName}`);
+    await resetSeededRecords(db);
+    await mongoose.disconnect();
+    return;
+  }
+
+  if (!hasConfirm) {
+    console.error(
+      `Refusing to seed without --confirm.\n` +
+        `Would upsert ${DEMO_RESOURCES.length} realistic campus resources and 7 demo bookings (all statuses + 1 overdue, flagged seeded: true) into database "${targetDbName}".\n` +
+        `Re-run with: node src/scripts/seed-demo.js --confirm`
+    );
+    process.exit(1);
+  }
+
   await mongoose.connect(DB_URI);
-
   const db = mongoose.connection.db;
+  console.log(`Connected to database: ${db.databaseName}`);
 
-  console.log("1. Cleaning up transient test fixtures...");
-  // Remove temporary test fixtures that had test strings
-  const testNamePattern = /Phase [2345]|Test|Race Condition|Testing|Station|P4-OVD/i;
-  const deletedTestRes = await db.collection("resources").deleteMany({
-    name: { $regex: testNamePattern },
-  });
-  console.log(`Removed ${deletedTestRes.deletedCount} temporary test resource fixtures.`);
-
-  const deletedTestBookings = await db.collection("bookings").deleteMany({
-    $or: [
-      { studentEmail: { $regex: /test|example\.org|phase/i } },
-      { bookingCode: { $regex: /^P4-|^EXP-|^P3-/i } },
-    ],
-  });
-  console.log(`Removed ${deletedTestBookings.deletedCount} temporary test booking fixtures.`);
-
-  console.log("2. Upserting realistic campus resources...");
+  console.log("1. Upserting realistic campus resources (seeded: true)...");
   const resourceMap = new Map();
 
   for (const resData of DEMO_RESOURCES) {
@@ -180,6 +278,7 @@ async function seed() {
     const update = {
       $set: {
         ...resData,
+        seeded: true,
         maintenanceQuantity: 0,
         damagedQuantity: 0,
         missingQuantity: 0,
@@ -201,7 +300,7 @@ async function seed() {
     console.log(` [✓] Resource: ${resData.name} (${resData.category})`);
   }
 
-  console.log("3. Seeding realistic student demonstration reservations...");
+  console.log("2. Seeding realistic student demonstration reservations (seeded: true)...");
   const now = new Date();
   const dayMs = 24 * 60 * 60 * 1000;
 
@@ -210,6 +309,8 @@ async function seed() {
   const oscId = resourceMap.get("Keysight 4-Channel Digital Storage Oscilloscope");
   const hallId = resourceMap.get("Ada Lovelace Executive Seminar Hall");
   const epsonId = resourceMap.get("Epson PowerLite Laser Conference Projector");
+  const dellId = resourceMap.get("Dell XPS 15 Developer Edition");
+  const cricketId = resourceMap.get("Intercollegiate Tournament Cricket Gear Set");
 
   const DEMO_BOOKINGS = [
     // 1. Pending Request
@@ -226,6 +327,7 @@ async function seed() {
       endAt: new Date(now.getTime() + 3 * dayMs),
       status: "pending",
       managerNotes: "",
+      seeded: true,
       createdAt: new Date(now.getTime() - 2 * 3600 * 1000),
       updatedAt: new Date(now.getTime() - 2 * 3600 * 1000),
     },
@@ -245,6 +347,7 @@ async function seed() {
       status: "approved",
       approvedAt: new Date(now.getTime() - 4 * 3600 * 1000),
       managerNotes: "Approved. Battery pack and 128GB SD card reserved at checkout desk.",
+      seeded: true,
       createdAt: new Date(now.getTime() - 8 * 3600 * 1000),
       updatedAt: new Date(now.getTime() - 4 * 3600 * 1000),
     },
@@ -265,11 +368,12 @@ async function seed() {
       approvedAt: new Date(now.getTime() - 8 * 3600 * 1000),
       issuedAt: new Date(now.getTime() - 4 * 3600 * 1000),
       managerNotes: "Checked out with 4 passive probes and BNC cable set.",
+      seeded: true,
       createdAt: new Date(now.getTime() - 10 * 3600 * 1000),
       updatedAt: new Date(now.getTime() - 4 * 3600 * 1000),
     },
 
-    // 4. Overdue Checkout (past endAt)
+    // 4. Overdue Issued Checkout (past endAt)
     {
       bookingCode: "UB-20261121-R7T4X",
       resourceId: epsonId,
@@ -285,11 +389,12 @@ async function seed() {
       approvedAt: new Date(now.getTime() - 50 * 3600 * 1000),
       issuedAt: new Date(now.getTime() - 48 * 3600 * 1000),
       managerNotes: "Courtesy reminder email sent to student for prompt return.",
+      seeded: true,
       createdAt: new Date(now.getTime() - 52 * 3600 * 1000),
       updatedAt: new Date(now.getTime() - 12 * 3600 * 1000),
     },
 
-    // 5. Returned Booking
+    // 5. Returned (Completed) Booking
     {
       bookingCode: "UB-20261120-K2N5Z",
       resourceId: hallId,
@@ -307,8 +412,47 @@ async function seed() {
       returnedAt: new Date(now.getTime() - 68 * 3600 * 1000),
       returnCondition: "good",
       managerNotes: "Auditorium returned clean with all AV equipment restored to default state.",
+      seeded: true,
       createdAt: new Date(now.getTime() - 85 * 3600 * 1000),
       updatedAt: new Date(now.getTime() - 68 * 3600 * 1000),
+    },
+
+    // 6. Rejected Booking
+    {
+      bookingCode: "UB-20261122-P4V9W",
+      resourceId: dellId,
+      studentName: "Noah Patel",
+      studentEmail: "noah.patel@university.edu",
+      studentId: "STU-2024-0518",
+      department: "Information Technology",
+      purpose: "Off-campus hackathon weekend prototyping.",
+      quantity: 3,
+      startAt: new Date(now.getTime() + 4 * dayMs),
+      endAt: new Date(now.getTime() + 6 * dayMs),
+      status: "rejected",
+      managerNotes: "Off-campus multi-unit laptop checkout requires department chair sign-off.",
+      seeded: true,
+      createdAt: new Date(now.getTime() - 26 * 3600 * 1000),
+      updatedAt: new Date(now.getTime() - 20 * 3600 * 1000),
+    },
+
+    // 7. Cancelled Booking
+    {
+      bookingCode: "UB-20261123-D6H3Q",
+      resourceId: cricketId,
+      studentName: "Rohan Kulkarni",
+      studentEmail: "rohan.kulkarni@university.edu",
+      studentId: "STU-2024-0633",
+      department: "Civil Engineering",
+      purpose: "Inter-departmental weekend cricket practice match.",
+      quantity: 1,
+      startAt: new Date(now.getTime() + 2 * dayMs),
+      endAt: new Date(now.getTime() + 2 * dayMs + 4 * 3600 * 1000),
+      status: "cancelled",
+      managerNotes: "Cancelled by student due to rescheduled fixture.",
+      seeded: true,
+      createdAt: new Date(now.getTime() - 18 * 3600 * 1000),
+      updatedAt: new Date(now.getTime() - 14 * 3600 * 1000),
     },
   ];
 

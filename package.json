@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "seed": "node src/scripts/seed-demo.js"
+    "seed": "node src/scripts/seed-demo.js",
+    "seed:confirm": "node src/scripts/seed-demo.js --confirm",
+    "seed:reset": "node src/scripts/seed-demo.js --reset",
+    "seed:suspect": "node src/scripts/seed-demo.js --list-suspect"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.2",

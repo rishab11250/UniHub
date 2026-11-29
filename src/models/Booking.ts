@@ -116,6 +116,10 @@ const BookingSchema = new Schema<IBookingDocument>(
       trim: true,
       maxlength: [500, "Return condition cannot exceed 500 characters"],
     },
+    seeded: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

@@ -133,6 +133,10 @@ const ResourceSchema = new Schema<IResourceDocument>(
       default: "active",
       index: true,
     },
+    seeded: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
