@@ -30,7 +30,7 @@ export function StatusBadge({ status, className, showIcon = true }: StatusBadgeP
         <Badge
           variant="outline"
           className={cn(
-            "gap-1.5 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium px-2 py-0.5 text-[11px]",
+            "gap-1.5 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium px-2 py-0.5 text-[11px] whitespace-nowrap",
             className
           )}
         >
@@ -142,7 +142,7 @@ export function StatusBadge({ status, className, showIcon = true }: StatusBadgeP
         <Badge
           variant="outline"
           className={cn(
-            "gap-1.5 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium px-2 py-0.5 text-[11px]",
+            "gap-1.5 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium px-2 py-0.5 text-[11px] whitespace-nowrap",
             className
           )}
         >

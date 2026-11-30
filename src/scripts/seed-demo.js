@@ -101,7 +101,7 @@ const DEMO_RESOURCES = [
     totalQuantity: 4,
     status: "active",
     location: { building: "Rapid Prototyping Workshop", floor: "1", room: "101" },
-    images: ["https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=800&auto=format&fit=crop&q=80"],
+    images: [],
     instructions: "Nitrile gloves required when handling uncured resin tanks and alcohol wash chambers.",
   },
 
@@ -135,7 +135,7 @@ const DEMO_RESOURCES = [
     totalQuantity: 6,
     status: "active",
     location: { building: "Fieldhouse Athletic Complex", floor: "1", room: "12" },
-    images: ["https://images.unsplash.com/photo-1531415074868-036b1c57e329?w=800&auto=format&fit=crop&q=80"],
+    images: [],
     instructions: "Wipe down leather pads and helmets after match play. Return in zippered wheeled duffle bag.",
   },
   {
@@ -459,11 +459,42 @@ async function seed() {
 
   for (const bData of DEMO_BOOKINGS) {
     if (!bData.resourceId) continue;
-    await db.collection("bookings").findOneAndUpdate(
+    const res = await db.collection("bookings").findOneAndUpdate(
       { bookingCode: bData.bookingCode },
       { $set: bData },
-      { upsert: true }
+      { upsert: true, returnDocument: "after" }
     );
+    const bookingDoc = res.value || res;
+    if (bookingDoc?._id) {
+      const actionMap = {
+        pending: "submitted",
+        approved: "approved",
+        issued: "issued",
+        returned: "returned",
+        rejected: "rejected",
+        cancelled: "cancelled",
+      };
+      const action = actionMap[bData.status] || "submitted";
+      await db.collection("activitylogs").updateOne(
+        { bookingId: bookingDoc._id, action },
+        {
+          $set: {
+            bookingId: bookingDoc._id,
+            action,
+            description: `Demo reservation ${bData.bookingCode} (${action}) for ${bData.studentName}.`,
+            actor: {
+              role: action === "submitted" || action === "cancelled" ? "student" : "manager",
+              name: bData.studentName,
+              email: bData.studentEmail,
+            },
+            seeded: true,
+            createdAt: bData.updatedAt,
+            updatedAt: bData.updatedAt,
+          },
+        },
+        { upsert: true }
+      );
+    }
     console.log(` [✓] Booking: ${bData.bookingCode} (${bData.status}) — ${bData.studentName}`);
   }
 

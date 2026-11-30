@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { formatIST } from "@/lib/format";
 
 interface DashboardStats {
   totalBookings: number;
@@ -399,7 +400,7 @@ export function ManagerBookingsQueue({
                         {od.quantity}
                       </td>
                       <td className="px-4 py-2.5 text-muted-foreground">
-                        {new Date(od.endAt).toLocaleDateString()}
+                        {formatIST(od.endAt, { year: "numeric", month: "short", day: "numeric" })}
                       </td>
                       <td className="px-4 py-2.5 text-center">
                         <Badge variant="destructive" className="text-[10px]">
@@ -539,11 +540,11 @@ export function ManagerBookingsQueue({
                           </span>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
-                          <div>
-                            {new Date(b.startAt).toLocaleDateString()} {new Date(b.startAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <div className="whitespace-nowrap">
+                            {formatIST(b.startAt)}
                           </div>
-                          <div className="text-[10px]">
-                            to {new Date(b.endAt).toLocaleDateString()} {new Date(b.endAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <div className="text-[10px] whitespace-nowrap">
+                            to {formatIST(b.endAt)}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-center">
@@ -687,7 +688,7 @@ export function ManagerBookingsQueue({
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Window:</span>
                     <span className="text-foreground">
-                      {new Date(activeDialog.booking.startAt).toLocaleString()} &bull; {new Date(activeDialog.booking.endAt).toLocaleString()}
+                      {formatIST(activeDialog.booking.startAt)} &bull; {formatIST(activeDialog.booking.endAt)}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -741,7 +742,7 @@ export function ManagerBookingsQueue({
                           <div className="flex items-center justify-between font-semibold">
                             <span className="capitalize text-primary">{log.action}</span>
                             <span className="text-muted-foreground text-[10px]">
-                              {new Date(log.createdAt).toLocaleString()}
+                              {formatIST(log.createdAt)}
                             </span>
                           </div>
                           <p className="mt-0.5 text-muted-foreground">{log.description}</p>

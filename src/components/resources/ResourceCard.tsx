@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { MapPin, Box, ArrowRight, CalendarPlus, Sparkles } from "lucide-react";
@@ -19,6 +21,7 @@ interface ResourceCardProps {
 export function ResourceCard({ resource, bookingParams }: ResourceCardProps) {
   const isAvailable = resource.status === "active";
   const usable = resource.totalQuantity - (resource.maintenanceQuantity || 0);
+  const [imgError, setImgError] = React.useState(false);
 
   const bookHref = React.useMemo(() => {
     const base = `/resources/${resource._id}/book`;
@@ -38,11 +41,12 @@ export function ResourceCard({ resource, bookingParams }: ResourceCardProps) {
       <div>
         {/* Visual Asset Thumbnail Banner */}
         <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-muted/60 via-muted/30 to-muted/80 border-b border-border/60">
-          {resource.images && resource.images[0] ? (
+          {resource.images && resource.images[0] && !imgError ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={resource.images[0]}
               alt={resource.name}
+              onError={() => setImgError(true)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
@@ -52,10 +56,10 @@ export function ResourceCard({ resource, bookingParams }: ResourceCardProps) {
           )}
 
           {/* Top Overlays */}
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-3 left-3 rounded-md bg-background/90 backdrop-blur-sm shadow-xs">
             <CategoryBadge category={resource.category} />
           </div>
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-3 right-3 rounded-md bg-background/90 backdrop-blur-sm shadow-xs">
             <StatusBadge status={resource.status} />
           </div>
         </div>

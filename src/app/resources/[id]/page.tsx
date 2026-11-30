@@ -120,10 +120,10 @@ export default async function ResourceDetailPage({
               </div>
             )}
 
-            <div className="absolute top-3 left-3 max-w-[60%]">
+            <div className="absolute top-3 left-3 max-w-[60%] rounded-md bg-background/90 backdrop-blur-sm shadow-xs">
               <CategoryBadge category={resource.category} />
             </div>
-            <div className="absolute top-3 right-3">
+            <div className="absolute top-3 right-3 rounded-md bg-background/90 backdrop-blur-sm shadow-xs">
               <StatusBadge status={resource.status} />
             </div>
           </div>

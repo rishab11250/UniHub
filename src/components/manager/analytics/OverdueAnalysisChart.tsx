@@ -46,7 +46,7 @@ export function OverdueAnalysisChart({
             <AlertTriangle className="h-4 w-4 text-amber-500" />
             <span>Overdue Returns Analysis</span>
             {hasOverdue && (
-              <Badge variant="destructive" className="ml-1 text-[10px] font-mono">
+              <Badge variant="destructive" className="ml-1 text-[10px] font-mono whitespace-nowrap shrink-0">
                 {overdueBookings.length} Overdue ({totalOverdueUnits} Units)
               </Badge>
             )}
@@ -116,7 +116,7 @@ export function OverdueAnalysisChart({
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-foreground truncate">{b.resourceName}</span>
-                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono whitespace-nowrap shrink-0">
                           {b.quantity} unit(s)
                         </Badge>
                       </div>
