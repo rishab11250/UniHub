@@ -5,6 +5,7 @@ import { PlusCircle, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RESOURCE_CATEGORIES, RESOURCE_STATUSES } from "@/lib/constants";
+import { formatApiError } from "@/lib/format";
 import { IResource } from "@/types";
 
 interface CreateResourceDialogProps {
@@ -31,8 +32,20 @@ export function CreateResourceDialog({ onSuccess }: CreateResourceDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setError(null);
+
+    if (
+      !formData.name.trim() ||
+      !formData.description.trim() ||
+      !formData.building.trim() ||
+      !formData.floor.trim() ||
+      !formData.room.trim()
+    ) {
+      setError("Please fill in all required resource and location fields.");
+      return;
+    }
+
+    setIsSubmitting(true);
 
     const payload = {
       name: formData.name.trim(),
@@ -59,7 +72,7 @@ export function CreateResourceDialog({ onSuccess }: CreateResourceDialogProps) {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to create resource");
+        throw new Error(formatApiError(data, "Failed to create resource"));
       }
 
       onSuccess(data.data);

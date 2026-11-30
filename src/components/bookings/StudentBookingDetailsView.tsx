@@ -3,20 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  CalendarCheck,
   Clock,
   User,
   Mail,
   GraduationCap,
   Building2,
-  FileText,
   Boxes,
   MapPin,
-  ShieldAlert,
   CheckCircle,
   XCircle,
-  PackageCheck,
-  RotateCcw,
   Ban,
   Loader2,
   AlertTriangle,
@@ -29,10 +24,10 @@ import {
 } from "lucide-react";
 import { IBooking } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
+import { formatApiError } from "@/lib/format";
 
 interface StudentBookingDetailsViewProps {
   initialBooking: IBooking;
@@ -96,7 +91,7 @@ export function StudentBookingDetailsView({
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || "Failed to cancel reservation");
+        throw new Error(formatApiError(json, "Failed to cancel reservation"));
       }
 
       setBooking(json.data);

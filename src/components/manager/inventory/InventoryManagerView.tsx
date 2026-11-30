@@ -1,19 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import {
   Package,
   RotateCcw,
   AlertTriangle,
   CheckCircle2,
-  Clock,
-  Boxes,
   MapPin,
   Search,
-  User,
-  ShieldCheck,
-  Sparkles,
   Loader2,
   X,
   AlertCircle,
@@ -24,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
+import { formatApiError } from "@/lib/format";
 
 interface InventoryItem {
   _id: string;
@@ -67,7 +62,7 @@ export function InventoryManagerView({
   defaultTab = "audit",
 }: InventoryManagerViewProps) {
   const [activeTab, setActiveTab] = React.useState<"audit" | "returns">(defaultTab);
-  const [inventory, setInventory] = React.useState<InventoryItem[]>(initialInventory);
+  const [inventory] = React.useState<InventoryItem[]>(initialInventory);
   const [checkouts, setCheckouts] = React.useState<ActiveCheckout[]>(initialCheckouts);
   const [search, setSearch] = React.useState("");
   const [notification, setNotification] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -100,7 +95,7 @@ export function InventoryManagerView({
     try {
       const [invRes, checkRes] = await Promise.all([
         fetch("/api/manager/dashboard"),
-        fetch("/api/manager/bookings?status=issued&limit=100"),
+        fetch("/api/manager/bookings?status=issued&limit=50"),
       ]);
       const invJson = await invRes.json();
       const checkJson = await checkRes.json();
@@ -146,7 +141,7 @@ export function InventoryManagerView({
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || "Failed to process equipment return");
+        throw new Error(formatApiError(json, "Failed to process equipment return"));
       }
 
       setNotification({

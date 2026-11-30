@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import {
   Search,
   Filter,
@@ -9,13 +8,8 @@ import {
   XCircle,
   PackageCheck,
   RotateCcw,
-  Clock,
   AlertTriangle,
-  FileText,
-  Boxes,
   Loader2,
-  ExternalLink,
-  Calendar,
   X,
   History,
   Info,
@@ -25,9 +19,9 @@ import { BOOKING_STATUSES, RESOURCE_CATEGORIES } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { formatIST } from "@/lib/format";
+import { formatIST, formatApiError } from "@/lib/format";
 
 interface DashboardStats {
   totalBookings: number;
@@ -67,7 +61,6 @@ export function ManagerBookingsQueue({
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
-  const [isLoading, setIsLoading] = React.useState(false);
   const [notification, setNotification] = React.useState<NotificationState | null>(null);
 
   // Dialog states
@@ -94,7 +87,6 @@ export function ManagerBookingsQueue({
   }, [notification]);
 
   const refreshData = React.useCallback(async () => {
-    setIsLoading(true);
     try {
       const [bookingsRes, statsRes] = await Promise.all([
         fetch("/api/manager/bookings?limit=50"),
@@ -114,8 +106,6 @@ export function ManagerBookingsQueue({
       }
     } catch {
       // Refresh error ignored
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 
@@ -206,7 +196,7 @@ export function ManagerBookingsQueue({
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || `Failed to process ${type} action`);
+        throw new Error(formatApiError(json, `Failed to process ${type} action`));
       }
 
       setNotification({

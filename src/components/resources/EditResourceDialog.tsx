@@ -5,6 +5,7 @@ import { Edit3, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RESOURCE_CATEGORIES, RESOURCE_STATUSES } from "@/lib/constants";
+import { formatApiError } from "@/lib/format";
 import { IResource } from "@/types";
 
 interface EditResourceDialogProps {
@@ -51,8 +52,20 @@ export function EditResourceDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setError(null);
+
+    if (
+      !formData.name.trim() ||
+      !formData.description.trim() ||
+      !formData.building.trim() ||
+      !formData.floor.trim() ||
+      !formData.room.trim()
+    ) {
+      setError("Please fill in all required resource and location fields.");
+      return;
+    }
+
+    setIsSubmitting(true);
 
     const payload = {
       name: formData.name.trim(),
@@ -79,7 +92,7 @@ export function EditResourceDialog({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to update resource");
+        throw new Error(formatApiError(data, "Failed to update resource"));
       }
 
       onSuccess(data.data);

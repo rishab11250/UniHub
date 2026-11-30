@@ -13,18 +13,15 @@ import {
   Mail,
   RotateCcw,
   Boxes,
-  MapPin,
-  Calendar,
-  Sparkles,
 } from "lucide-react";
-import { IBooking, BookingStatus } from "@/types";
+import { IBooking } from "@/types";
 import { BOOKING_STATUSES } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
+import { formatApiError } from "@/lib/format";
 
 export function StudentBookingsView() {
   const [email, setEmail] = React.useState("");
@@ -43,14 +40,14 @@ export function StudentBookingsView() {
     try {
       const params = new URLSearchParams({
         studentEmail: studentEmail.trim().toLowerCase(),
-        limit: "100",
+        limit: "50",
       });
 
       const res = await fetch(`/api/bookings?${params.toString()}`);
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || "Failed to fetch reservations");
+        throw new Error(formatApiError(json, "Failed to fetch reservations"));
       }
 
       setBookings(json.data ?? []);

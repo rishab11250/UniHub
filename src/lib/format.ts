@@ -35,3 +35,28 @@ export function formatDateKeyIST(dateInput: Date | string): string {
     day: "2-digit",
   }).format(date);
 }
+
+/**
+ * Formats an API error response, including Zod `details` fieldErrors when present.
+ */
+export function formatApiError(
+  json: { error?: string; details?: Record<string, string[] | undefined> } | null | undefined,
+  fallback: string
+): string {
+  const base = json?.error || fallback;
+  if (!json?.details || typeof json.details !== "object") {
+    return base;
+  }
+
+  const fieldMessages = Object.entries(json.details).flatMap(([field, msgs]) =>
+    Array.isArray(msgs)
+      ? msgs.filter(Boolean).map((msg) => `${field}: ${msg}`)
+      : []
+  );
+
+  if (fieldMessages.length === 0) {
+    return base;
+  }
+
+  return `${base} — ${fieldMessages.join("; ")}`;
+}

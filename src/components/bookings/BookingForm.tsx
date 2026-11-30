@@ -3,13 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Calendar,
   Clock,
   User,
-  Mail,
-  GraduationCap,
-  Building2,
-  FileText,
   Boxes,
   Loader2,
   AlertCircle,
@@ -26,10 +21,10 @@ import { IResource, AvailabilityResult, IBooking } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
-import { formatIST } from "@/lib/format";
+import { formatIST, formatApiError } from "@/lib/format";
 
 interface BookingFormProps {
   resource: IResource;
@@ -188,6 +183,11 @@ export function BookingForm({
     const startDate = new Date(formData.startAt);
     const endDate = new Date(formData.endAt);
 
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      setFormError("Please provide valid start and return dates and times.");
+      return;
+    }
+
     if (endDate.getTime() <= startDate.getTime()) {
       setFormError("Return time must be strictly after start time.");
       return;
@@ -195,6 +195,17 @@ export function BookingForm({
 
     if (startDate.getTime() <= Date.now() - 120000) {
       setFormError("Scheduled start time must be in the future.");
+      return;
+    }
+
+    if (
+      !formData.studentName.trim() ||
+      !formData.studentEmail.trim() ||
+      !formData.studentId.trim() ||
+      !formData.department.trim() ||
+      !formData.purpose.trim()
+    ) {
+      setFormError("Please complete all required student verification and purpose fields.");
       return;
     }
 
@@ -229,7 +240,7 @@ export function BookingForm({
       const json = await res.json();
 
       if (!res.ok) {
-        throw new Error(json.error || "Failed to submit booking request");
+        throw new Error(formatApiError(json, "Failed to submit booking request"));
       }
 
       try {
