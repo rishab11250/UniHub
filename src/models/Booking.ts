@@ -18,6 +18,7 @@ export interface IBookingDocument extends Document {
   issuedAt?: Date;
   returnedAt?: Date;
   returnCondition?: string;
+  seeded?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -17,6 +17,7 @@ export interface IResourceDocument extends Document {
   images: string[];
   instructions?: string;
   status: "active" | "inactive" | "maintenance";
+  seeded?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

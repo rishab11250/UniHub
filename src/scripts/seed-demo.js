@@ -156,7 +156,8 @@ function getDatabaseNameFromUri(uri) {
     const dbName = parsed.pathname.replace(/^\//, "");
     return dbName || "(default)";
   } catch {
-    return "(unknown)";
+    const match = String(uri).match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/i);
+    return match && match[1] ? match[1] : "(default)";
   }
 }
 
