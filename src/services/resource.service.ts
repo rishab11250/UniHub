@@ -2,7 +2,7 @@ import mongoose, { FilterQuery } from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
 import Resource, { IResourceDocument } from "@/models/Resource";
 import Booking from "@/models/Booking";
-import { computePeakReserved } from "@/services/availability.service";
+import { computePeakReserved, computeUsableQuantity } from "@/services/availability.service";
 import {
   CreateResourceInput,
   UpdateResourceInput,
@@ -167,10 +167,7 @@ export class ResourceService {
       for (const r of resources) {
         let availableQuantity = 0;
         if (r.status === "active") {
-          const damaged = r.damagedQuantity ?? 0;
-          const missing = r.missingQuantity ?? 0;
-          const maintenance = Math.max(r.maintenanceQuantity ?? 0, damaged + missing);
-          const usableQuantity = Math.max(0, r.totalQuantity - maintenance);
+          const usableQuantity = computeUsableQuantity(r);
           const resBookings = bookingsByResource.get(r._id.toString()) ?? [];
           const peakReserved = computePeakReserved(resBookings, from, to);
           const reservedQuantity = Math.min(peakReserved, usableQuantity);

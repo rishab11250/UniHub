@@ -2,7 +2,7 @@ import mongoose, { FilterQuery } from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
 import Booking, { IBookingDocument } from "@/models/Booking";
 import Resource from "@/models/Resource";
-import ActivityLog, { IActivityLogDocument } from "@/models/ActivityLog";
+import ActivityLog from "@/models/ActivityLog";
 import { AvailabilityService } from "@/services/availability.service";
 import { CapacityConflictError } from "@/services/booking.service";
 import { ManagerBookingQueryParamsInput } from "@/validators/booking-lifecycle.schema";
@@ -109,20 +109,21 @@ function isTransientWriteConflict(error: any): boolean {
 }
 
 export class BookingLifecycleService {
-  private static txSupportedCache: boolean | null = null;
+  private static txSupportedCache = false;
 
   /**
    * Detects if transactions can be used on the current MongoDB connection.
+   * Only caches `true` so transient failures do not permanently disable transactions.
    */
   private static async canUseTransactions(): Promise<boolean> {
-    if (this.txSupportedCache !== null) return this.txSupportedCache;
+    if (this.txSupportedCache) return true;
     try {
       if (!mongoose.connection.db) return false;
       const hello = await mongoose.connection.db.admin().command({ hello: 1 });
-      this.txSupportedCache = Boolean(hello.setName || hello.msg === "isdbgrid");
-      return this.txSupportedCache;
+      const supported = Boolean(hello.setName || hello.msg === "isdbgrid");
+      if (supported) this.txSupportedCache = true;
+      return supported;
     } catch {
-      this.txSupportedCache = false;
       return false;
     }
   }

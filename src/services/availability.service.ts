@@ -4,6 +4,23 @@ import Resource from "@/models/Resource";
 import Booking from "@/models/Booking";
 import { AvailabilityResult } from "@/types";
 
+export interface UsableQuantityInput {
+  totalQuantity: number;
+  maintenanceQuantity?: number;
+  damagedQuantity?: number;
+  missingQuantity?: number;
+}
+
+/**
+ * Pure helper that computes usable inventory after subtracting maintenance, damaged, and missing units.
+ */
+export function computeUsableQuantity(resource: UsableQuantityInput): number {
+  const damaged = resource.damagedQuantity ?? 0;
+  const missing = resource.missingQuantity ?? 0;
+  const maintenance = Math.max(resource.maintenanceQuantity ?? 0, damaged + missing);
+  return Math.max(0, resource.totalQuantity - maintenance);
+}
+
 export interface ReservationWindowLike {
   status: string;
   startAt: Date | string;
@@ -90,11 +107,7 @@ export class AvailabilityService {
     }
 
     const totalQuantity = resource.totalQuantity;
-    const damaged = resource.damagedQuantity ?? 0;
-    const missing = resource.missingQuantity ?? 0;
-    const maintenanceQuantity = Math.max(resource.maintenanceQuantity ?? 0, damaged + missing);
-    // Usable inventory accounts for damaged/missing units
-    const usableQuantity = Math.max(0, totalQuantity - maintenanceQuantity);
+    const usableQuantity = computeUsableQuantity(resource);
 
     if (resource.status !== "active") {
       return {
@@ -108,9 +121,6 @@ export class AvailabilityService {
         endAt: requestedEnd.toISOString(),
       };
     }
-
-    const sReq = requestedStart.getTime();
-    const eReq = requestedEnd.getTime();
 
     // Query active commitments that can consume inventory:
     // 1. Approved bookings that overlap: startAt < requestedEnd && endAt > requestedStart
@@ -210,13 +220,7 @@ export class AvailabilityService {
       throw new Error("Resource not found");
     }
 
-    const damaged = resource.damagedQuantity ?? 0;
-    const missing = resource.missingQuantity ?? 0;
-    const maintenanceQuantity = Math.max(
-      resource.maintenanceQuantity ?? 0,
-      damaged + missing
-    );
-    const usableQuantity = Math.max(0, resource.totalQuantity - maintenanceQuantity);
+    const usableQuantity = computeUsableQuantity(resource);
 
     if (resource.status !== "active" || usableQuantity < quantity) {
       return {
