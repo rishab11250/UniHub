@@ -114,7 +114,7 @@ export function Footer() {
 
         <div className="mt-8 border-t border-border/60 pt-6 flex flex-col items-center justify-between gap-3 sm:flex-row text-xs text-muted-foreground">
           <p>
-            UniHub &bull; Semester 3 Next.js Portfolio Project &bull; Built with App Router &amp; MongoDB
+            UniHub &bull; Campus Resource Management Platform
           </p>
           <p className="text-[11px]">
             One Campus. One Hub. Everything Connected.
