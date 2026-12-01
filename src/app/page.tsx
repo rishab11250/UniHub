@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ShieldCheck,
   Sparkles,
-  MapPin,
   Clock,
   Layers,
   CalendarCheck,
@@ -17,8 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { ResourceService } from "@/services/resource.service";
 import { IResource } from "@/types";
 import { ResourceCard } from "@/components/resources/ResourceCard";

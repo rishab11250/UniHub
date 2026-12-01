@@ -10,9 +10,8 @@ import {
   AlertTriangle,
   Wrench,
   HelpCircle,
-  Package,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 interface DashboardSummaryCardsProps {

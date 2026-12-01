@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MapPin, Box, ArrowRight, CalendarPlus, Sparkles } from "lucide-react";
+import { MapPin, Box, CalendarPlus } from "lucide-react";
 import { IResource } from "@/types";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge, getCategoryIcon } from "@/components/shared/CategoryBadge";

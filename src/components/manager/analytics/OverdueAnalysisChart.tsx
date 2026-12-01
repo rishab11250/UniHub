@@ -6,7 +6,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Toolti
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, Clock, ArrowRight, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Clock, ArrowRight } from "lucide-react";
 
 interface OverdueDistributionItem {
   range: string;

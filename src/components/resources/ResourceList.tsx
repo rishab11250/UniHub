@@ -3,14 +3,10 @@
 import * as React from "react";
 import {
   Search,
-  SlidersHorizontal,
   Loader2,
   AlertCircle,
   RotateCcw,
-  Boxes,
-  CheckCircle2,
   X,
-  Filter,
 } from "lucide-react";
 import { IResource } from "@/types";
 import { RESOURCE_CATEGORIES } from "@/lib/constants";

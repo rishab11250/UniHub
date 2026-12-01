@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft, Sparkles, Calendar as CalendarIcon } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import connectToDatabase from "@/lib/mongodb";
 import Resource from "@/models/Resource";
 import { RESOURCE_CATEGORIES } from "@/lib/constants";

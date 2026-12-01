@@ -7,21 +7,17 @@ import {
   DoorClosed,
   Box,
   FileText,
-  Calendar,
   AlertCircle,
   CalendarPlus,
   ShieldCheck,
   MapPin,
   Clock,
-  Sparkles,
-  ArrowRight,
   ChevronRight,
 } from "lucide-react";
 import { ResourceService } from "@/services/resource.service";
 import { BookingLifecycleService } from "@/services/booking-lifecycle.service";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CategoryBadge, getCategoryIcon } from "@/components/shared/CategoryBadge";
 import { ResourceCard } from "@/components/resources/ResourceCard";

@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { IResource } from "@/types";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -112,15 +111,6 @@ export function ManagerResourceTable({
     const matchesCat = category === "all" || r.category === category;
     return matchesSearch && matchesCat;
   });
-
-  const statusVariantMap: Record<
-    string,
-    "success" | "warning" | "destructive" | "default"
-  > = {
-    active: "success",
-    maintenance: "warning",
-    inactive: "destructive",
-  };
 
   return (
     <div className="space-y-6 min-w-0 max-w-full">

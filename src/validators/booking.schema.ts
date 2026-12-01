@@ -1,5 +1,4 @@
 import { z } from "zod";
-import mongoose from "mongoose";
 import { BOOKING_STATUSES } from "@/lib/constants";
 
 const objectIdRegex = /^[0-9a-fA-F]{24}$/;

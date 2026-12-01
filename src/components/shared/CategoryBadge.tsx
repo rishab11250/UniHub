@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { Video, FlaskConical, Cpu, Music, Box, Sparkles } from "lucide-react";
+import { Video, FlaskConical, Cpu, Music, Box } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CategoryBadgeProps {

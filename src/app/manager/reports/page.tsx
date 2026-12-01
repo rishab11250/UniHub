@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft, Sparkles, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import connectToDatabase from "@/lib/mongodb";
 import { RESOURCE_CATEGORIES } from "@/lib/constants";
 import { AnalyticsService } from "@/services/analytics.service";

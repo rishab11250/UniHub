@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight, AlertTriangle, CalendarCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, AlertTriangle, Sparkles } from "lucide-react";
 import { ResourceService } from "@/services/resource.service";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookingForm } from "@/components/bookings/BookingForm";
 

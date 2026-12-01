@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
-import Resource, { IResourceDocument } from "@/models/Resource";
-import Booking, { IBookingDocument } from "@/models/Booking";
+import Resource from "@/models/Resource";
+import Booking from "@/models/Booking";
 import ActivityLog from "@/models/ActivityLog";
 import { BookingLifecycleService } from "./booking-lifecycle.service";
 import { formatIST, formatDateKeyIST } from "@/lib/format";

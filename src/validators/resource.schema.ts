@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RESOURCE_CATEGORIES, RESOURCE_STATUSES } from "@/lib/constants";
+import { RESOURCE_STATUSES } from "@/lib/constants";
 
 export const locationSchema = z
   .object({

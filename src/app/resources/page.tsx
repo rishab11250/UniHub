@@ -1,4 +1,4 @@
-import { Boxes, Sparkles, SlidersHorizontal, CheckCircle2 } from "lucide-react";
+import { Boxes, Sparkles, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ResourceList } from "@/components/resources/ResourceList";
 import { ResourceService } from "@/services/resource.service";

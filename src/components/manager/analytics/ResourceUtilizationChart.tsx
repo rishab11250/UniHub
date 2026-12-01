@@ -13,7 +13,6 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Gauge, Sparkles, Layers, AlertCircle } from "lucide-react";
 
 interface ResourceStatItem {

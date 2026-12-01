@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import connectToDatabase from "@/lib/mongodb";
 import ActivityLog from "@/models/ActivityLog";
-import Booking from "@/models/Booking";
 
 export async function GET(request: NextRequest) {
   try {

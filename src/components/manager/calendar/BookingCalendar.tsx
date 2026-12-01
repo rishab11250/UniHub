@@ -12,7 +12,6 @@ import {
   User,
   ArrowRight,
   X,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +53,6 @@ export function BookingCalendar({ initialEvents = [], categories = [], resources
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
   const [view, setView] = useState<"month" | "week" | "day">("month");
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
-  const [isLoading, setIsLoading] = useState(false);
 
   // Filters
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -66,7 +64,6 @@ export function BookingCalendar({ initialEvents = [], categories = [], resources
 
   // Re-fetch events when date or filters change
   const loadEvents = useCallback(async () => {
-    setIsLoading(true);
     try {
       let start: Date;
       let end: Date;
@@ -104,8 +101,6 @@ export function BookingCalendar({ initialEvents = [], categories = [], resources
       }
     } catch (err) {
       console.error("Failed to load calendar events:", err);
-    } finally {
-      setIsLoading(false);
     }
   }, [currentDate, view, selectedCategory, selectedResource, selectedStatus]);
 
