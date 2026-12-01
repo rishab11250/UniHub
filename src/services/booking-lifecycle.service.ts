@@ -343,6 +343,7 @@ export class BookingLifecycleService {
       }
 
       const populated = await Booking.findById(booking._id)
+        .session(session ?? null)
         .populate("resourceId", "name category location images totalQuantity status")
         .lean();
 
@@ -425,6 +426,7 @@ export class BookingLifecycleService {
       }
 
       const populated = await Booking.findById(booking._id)
+        .session(session ?? null)
         .populate("resourceId", "name category location images totalQuantity status")
         .lean();
 
@@ -509,6 +511,7 @@ export class BookingLifecycleService {
       }
 
       const populated = await Booking.findById(booking._id)
+        .session(session ?? null)
         .populate("resourceId", "name category location images totalQuantity status maintenanceQuantity")
         .lean();
 
@@ -605,6 +608,7 @@ export class BookingLifecycleService {
       }
 
       const populated = await Booking.findById(booking._id)
+        .session(session ?? null)
         .populate("resourceId", "name category location images totalQuantity status")
         .lean();
 
